@@ -13,16 +13,16 @@
    "App download"
   ],
   [
-   "EMPS1136",
-   "Alagiri",
-   "KPN Fresh GKM Colony [OCHNGKM01]",
-   "OCHNGKM01",
+   "EMPS1077",
+   "Ananthaaraj",
+   "KPN Fresh Perungudi - 147 [OCHNPER01]",
+   "OCHNPER01",
    "12/12/2026",
-   "422",
-   "401",
-   "379",
-   "67",
-   "1"
+   "847",
+   "676",
+   "641",
+   "214",
+   "5"
   ],
   [
    "EMPS1051",
@@ -30,23 +30,11 @@
    "KPN Fresh Perumbakkam [OCHNPBK01]",
    "OCHNPBK01",
    "12/12/2026",
-   "336",
-   "308",
-   "291",
-   "124",
-   "5"
-  ],
-  [
-   "EMPS1077",
-   "Ananthaaraj",
-   "KPN Fresh Perungudi - 147 [OCHNPER01]",
-   "OCHNPER01",
-   "12/12/2026",
-   "776",
-   "618",
-   "590",
-   "193",
-   "5"
+   "372",
+   "340",
+   "319",
+   "130",
+   "14"
   ],
   [
    "EMPS1128",
@@ -54,12 +42,24 @@
    "KPN Fresh Chromepet-2 [OCHCRP02]",
    "OCHNCRP02",
    "12/12/2026",
-   "397",
-   "353",
-   "339",
-   "77",
-   "2"
+   "436",
+   "390",
+   "372",
+   "84",
+   "6"
+  ],
+  [
+   "EMPS1136",
+   "Alagiri",
+   "KPN Fresh GKM Colony [OCHNGKM01]",
+   "OCHNGKM01",
+   "12/12/2026",
+   "475",
+   "444",
+   "422",
+   "73",
+   "1"
   ]
  ],
- "updated_at": "12/12/2026 19:36 IST"
+ "updated_at": "12/12/2026 20:51 IST"
 }
