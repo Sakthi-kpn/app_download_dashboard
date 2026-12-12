@@ -9,7 +9,7 @@ A one-page dashboard for the staff coupon app-download drive. It's hosted on Git
 | `index.html` | The dashboard. Reads `data.json` and checks for a new copy every 15 minutes. |
 | `data.json` | The latest copy of the Summary tab. Rewritten by the Action. Don't edit it by hand. |
 | `scripts/fetch_summary.py` | Downloads the Summary tab and writes `data.json`. Uses only the Python standard library. |
-| `.github/workflows/refresh-data.yml` | Runs the script every hour at :40 IST and commits `data.json` when the numbers change. |
+| `.github/workflows/refresh-data.yml` | Runs the script every 15 minutes and commits `data.json` when the numbers change. |
 
 ## One-time setup
 

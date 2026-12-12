@@ -2,8 +2,10 @@ name: Refresh dashboard data
 
 on:
   schedule:
-    # Every hour at :10 (GitHub uses UTC; :10 UTC is :40 IST). GitHub may start it a few minutes late.
-    - cron: "10 * * * *"
+    # Every 15 minutes (at :07, :22, :37, :52 UTC = :37, :52, :07, :22 IST).
+    # GitHub sometimes skips or delays scheduled runs, so checking often keeps the page
+    # within about 15-30 minutes of the sheet. It only commits when the numbers change.
+    - cron: "7,22,37,52 * * * *"
   workflow_dispatch: {}   # "Run workflow" button in the Actions tab
 
 permissions:
