@@ -70,6 +70,15 @@
   footer{text-align:center;font-size:11px;color:var(--muted);letter-spacing:.14em;text-transform:uppercase}
   footer span{color:var(--gold)}
   @media print{.hero button,.hero select{display:none}.card{break-inside:avoid;box-shadow:none}body{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+  .sr-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+  .sr-copy{font:inherit;font-size:13px;height:36px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--emerald);cursor:pointer}
+  .sr-copy:hover{background:#f3ead3}
+  .sr-table{font-size:15px}
+  .sr-table th{font-size:12px}
+  .sr-table td,.sr-table th{padding:11px 12px}
+  .sr-table tbody tr:nth-child(odd) td{background:#faf6ec}
+  .sr-table td.dl{font-weight:600;color:var(--emerald)}
+  @media print{.sr-copy{display:none}}
 </style>
 </head>
 <body>
@@ -129,6 +138,21 @@
     <div class="tablewrap"><table>
       <thead><tr><th class="l">Cluster manager</th><th>Outlets</th><th>Bills</th><th>Mobile %</th><th>Already have app</th><th>Coupon downloads</th><th>Conversion %</th></tr></thead>
       <tbody id="clusterRows"></tbody>
+    </table></div>
+  </section>
+
+  <section class="card" id="storeReport">
+    <div class="sr-head">
+      <div>
+        <h2>Store team report</h2>
+        <p class="cap">Simple view to share with store teams. Selected date.</p>
+      </div>
+      <button type="button" class="sr-copy" id="srCopy">Copy for WhatsApp</button>
+    </div>
+    <div class="tablewrap"><table class="sr-table">
+      <thead><tr><th class="l">#</th><th class="l">Store</th><th>App downloads</th><th>Bills</th><th>Conversion</th></tr></thead>
+      <tbody id="srRows"></tbody>
+      <tfoot id="srFoot"></tfoot>
     </table></div>
   </section>
 
@@ -254,6 +278,7 @@ function render() {
   $('clusterRows').innerHTML = Object.values(cm).sort((a, b) => b.downloads - a.downloads).map((x) => `<tr><td class="l">${esc(x.name)}</td><td>${x.outlets}</td><td>${fmt(x.bills)}</td><td>${pct(r1(x.mobile, x.bills))}</td><td>${fmt(x.ecom)}</td><td>${fmt(x.downloads)}</td><td>${pc2(conv(x.downloads, x.bills))}</td></tr>`).join('');
 
   drawOutlets(list); drawTrend(days);
+  renderStoreReport(list, day);
 }
 
 function tipper(box) { const t = document.createElement('div'); t.className = 'tip'; box.appendChild(t);
@@ -311,6 +336,23 @@ function drawTrend(days) {
     g.addEventListener('mouseleave', () => tip.hide());
   });
 }
+
+
+/* ---------- Store team report ---------- */
+let SR_TEXT = '';
+function renderStoreReport(list, day) {
+  $('srRows').innerHTML = list.map((r, i) => `<tr><td class="l">${i + 1}</td><td class="l">${esc(short(r.outlet_name))}</td><td class="dl">${fmt(r.downloads)}</td><td>${fmt(r.bills)}</td><td>${pc2(conv(r.downloads, r.bills))}</td></tr>`).join('');
+  $('srFoot').innerHTML = `<tr><td class="l"></td><td class="l">Total</td><td>${fmt(day.downloads)}</td><td>${fmt(day.bills)}</td><td>${pc2(conv(day.downloads, day.bills))}</td></tr>`;
+  SR_TEXT = ['*KPN Fresh – App downloads ' + day.dt + '*', '']
+    .concat(list.map((r, i) => `${i + 1}. ${short(r.outlet_name)} – *${fmt(r.downloads)}* download${r.downloads === 1 ? '' : 's'} (${fmt(r.bills)} bills, ${pc2(conv(r.downloads, r.bills))})`))
+    .concat(['', `*Total: ${fmt(day.downloads)}* downloads from ${fmt(day.bills)} bills (${pc2(conv(day.downloads, day.bills))})`]).join('\n');
+}
+$('srCopy').addEventListener('click', async () => {
+  const btn = $('srCopy');
+  try { await navigator.clipboard.writeText(SR_TEXT); btn.textContent = 'Copied ✓'; }
+  catch (e) { const ta = document.createElement('textarea'); ta.value = SR_TEXT; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); btn.textContent = 'Copied ✓'; }
+  setTimeout(() => { btn.textContent = 'Copy for WhatsApp'; }, 2000);
+});
 
 /* ---------- Load ---------- */
 async function load() {
