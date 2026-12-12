@@ -134,7 +134,7 @@
 
   <details>
     <summary>How these numbers are worked out</summary>
-    <p>All numbers come from the <b>Summary</b> tab of the App download Google Sheet: one row per outlet per day with its coupon code, cluster, NOB, Number (bills with mobile), GNumber (unique mobile numbers), ECOM (already have the app) and App download. Dates are read as day/month/year. Mobile % = bills with mobile ÷ NOB; Download conversion = total app downloads ÷ total NOB. A GitHub Action copies that tab into this site every hour; the page checks for the new copy every 15 minutes and when you come back to the tab.</p>
+    <p>All numbers are read live from the <b>Summary</b> tab of the App download Google Sheet: one row per outlet per day with its coupon code, cluster, NOB, Number (bills with mobile), GNumber (unique mobile numbers), ECOM (already have the app) and App download. Dates are read as day/month/year. Mobile % = bills with mobile ÷ NOB; Download conversion = total app downloads ÷ total NOB. The sheet refreshes itself every hour; this page re-reads it every 15 minutes and when you come back to the tab.</p>
   </details>
   <footer>KPN <span>Fresh</span> · App Download Dashboard</footer>
 </div>
@@ -155,14 +155,52 @@ const num = (c) => { if (c == null || c === '') return 0; const n = Number(Strin
 const dkey = (s) => { const p = String(s || '').trim().split(/[\/\-]/).map(Number); return p.length === 3 ? p[2] * 10000 + p[1] * 100 + p[0] : 0; };
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
-// Data comes from data.json in this repo, rewritten every hour by the GitHub Action
-// (.github/workflows/refresh-data.yml) from the Summary tab of the Google Sheet.
-async function fetchData() {
-  const res = await fetch('data.json?_=' + Date.now(), {cache: 'no-store'});
-  if (!res.ok) throw new Error('data.json HTTP ' + res.status);
-  const j = await res.json();
-  if (!j || !Array.isArray(j.rows)) throw new Error('data.json has no rows');
-  return j.rows;
+// Reads the Summary tab of the App download Google Sheet directly (sheet shared as 'Anyone with the link can view').
+const SHEET_ID = '114v9hueNT6y2MsTaYccdiGef6u7f9sSmOiwSYZ7ZbfI';
+function parseCSV(text) {
+  const rows = []; let row = [], cell = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += c; }
+    else if (c === '"') q = true;
+    else if (c === ',') { row.push(cell); cell = ''; }
+    else if (c === '\n') { row.push(cell); rows.push(row); row = []; cell = ''; }
+    else if (c !== '\r') cell += c;
+  }
+  if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+  return rows;
+}
+async function fetchCSV(sheet, range) {
+  const url = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&headers=1&sheet=${encodeURIComponent(sheet)}${range ? '&range=' + range : ''}&_=${Date.now()}`;
+  const res = await fetch(url, {cache: 'no-store'});
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  const t = await res.text();
+  if (/^\s*</.test(t)) throw new Error('sheet is not shared with anyone with the link');
+  return parseCSV(t);
+}
+// Second route: a script tag (JSONP), which works where a browser blocks fetch() to Google.
+let jsonpN = 0;
+function fetchJSONP(sheet, range) {
+  return new Promise((resolve, reject) => {
+    const cb = '__kpnCb' + (++jsonpN) + '_' + Date.now();
+    const s = document.createElement('script');
+    const done = () => { delete window[cb]; s.remove(); clearTimeout(to); };
+    const to = setTimeout(() => { done(); reject(new Error('timeout')); }, 20000);
+    window[cb] = (resp) => {
+      done();
+      if (!resp || resp.status === 'error' || !resp.table) return reject(new Error('sheet error'));
+      const head = resp.table.cols.map((c) => c.label || '');
+      const rows = (resp.table.rows || []).map((r) => (r.c || []).map((c) => c == null ? '' : (c.f != null ? c.f : (c.v == null ? '' : String(c.v)))));
+      resolve([head, ...rows]);
+    };
+    s.src = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:json;responseHandler:${cb}&headers=1&sheet=${encodeURIComponent(sheet)}${range ? '&range=' + range : ''}&_=${Date.now()}`;
+    s.onerror = () => { done(); reject(new Error('blocked')); };
+    document.head.appendChild(s);
+  });
+}
+async function fetchRange(sheet, range) {
+  try { return await fetchCSV(sheet, range); }
+  catch (e1) { try { return await fetchJSONP(sheet, range); } catch (e2) { throw new Error('direct read: ' + (e1.message || e1) + '; script read: ' + (e2.message || e2)); } }
 }
 const objs = (grid) => { const h = (grid[0] || []).map((x) => String(x).trim()); return grid.slice(1).filter((r) => r[0] && String(r[0]).trim()).map((r) => Object.fromEntries(h.map((k, i) => [k, r[i] == null ? '' : String(r[i]).trim()]))); };
 
@@ -278,10 +316,10 @@ function drawTrend(days) {
 async function load() {
   let src;
   try {
-    src = await fetchData();
+    src = await fetchRange('Summary', 'A1:J20000');
   } catch (e) {
     // Keep what is on screen; only say so when nothing has loaded yet.
-    if (!MODEL) $('takeaway').textContent = 'Could not load the data (' + (e && e.message || e) + '). Open the GitHub Pages link, not the file on your computer.';
+    if (!MODEL) $('takeaway').textContent = 'Could not read the Summary tab of the Google Sheet (' + (e && e.message || e) + '). Check the sheet is shared as Anyone with the link can view, then press Refresh.';
     scheduleNext();
     return;
   }
