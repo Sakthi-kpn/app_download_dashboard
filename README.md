@@ -13,19 +13,19 @@ A one-page dashboard for the staff coupon app-download drive. It's hosted on Git
 
 ## One-time setup
 
-1. **Create the repo.** On GitHub, make a new repository, for example `kpn-app-download-dashboard`, and upload everything in this folder, including the hidden `.github` folder. Or from the folder:
+1. **Create the repo.** On GitHub, make a new repository, for example `app_download_dashboard`, and upload everything in this folder, including the hidden `.github` folder. Or from the folder:
    ```
    git init
    git add .
    git commit -m "App download dashboard"
    git branch -M main
-   git remote add origin https://github.com/Sakthi-kpn/kpn-app-download-dashboard.git
+   git remote add origin https://github.com/Sakthi-kpn/app_download_dashboard.git
    git push -u origin main
    ```
 2. **Let the Action save changes.** Go to Settings → Actions → General → Workflow permissions and select **Read and write permissions**.
 3. **Turn on Pages.** Go to Settings → Pages → Build and deployment, set Source to **Deploy from a branch**, choose branch `main` and folder `/ (root)`, then Save.
 4. **Run it once.** Go to Actions → *Refresh dashboard data* → **Run workflow**. After that it runs every hour on its own.
-5. **Open the dashboard.** The address is `https://sakthi-kpn.github.io/kpn-app-download-dashboard/`. Share this link.
+5. **Open the dashboard.** The address is `https://sakthi-kpn.github.io/app_download_dashboard/`. Share this link.
 
 ## Things to know
 

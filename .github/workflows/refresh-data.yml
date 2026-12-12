@@ -1,0 +1,39 @@
+name: Refresh dashboard data
+
+on:
+  schedule:
+    # Every hour at :10 (GitHub uses UTC; :10 UTC is :40 IST). GitHub may start it a few minutes late.
+    - cron: "10 * * * *"
+  workflow_dispatch: {}   # "Run workflow" button in the Actions tab
+
+permissions:
+  contents: write
+
+concurrency:
+  group: refresh-data
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Copy the Summary tab into data.json
+        run: python scripts/fetch_summary.py
+
+      - name: Commit if the numbers changed
+        run: |
+          if git diff --quiet -- data.json; then
+            echo "No change."
+            exit 0
+          fi
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add data.json
+          git commit -m "Refresh app download data"
+          git push
