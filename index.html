@@ -73,7 +73,9 @@
   .sr-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
   .sr-copy{font:inherit;font-size:13px;height:36px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--emerald);cursor:pointer}
   .sr-copy:hover{background:#f3ead3}
-  .sr-table{font-size:15px;max-width:520px}
+  .sr-table{font-size:15px;max-width:640px}
+  .sr-table th small{display:block;font-size:11px;letter-spacing:0;text-transform:none;color:var(--muted);font-weight:400;margin-top:2px}
+  .sr-table td.today{font-weight:600;color:var(--emerald);background:rgba(184,145,58,.08)}
   .sr-table th{font-size:12px}
   .sr-table td,.sr-table th{padding:11px 12px}
   .sr-table tbody tr:nth-child(odd) td{background:#faf6ec}
@@ -145,12 +147,12 @@
     <div class="sr-head">
       <div>
         <h2>Store team report</h2>
-        <p class="cap">Simple view to share with store teams. Selected date.</p>
+        <p class="cap">App downloads by store for the selected day and the 3 days before.</p>
       </div>
       <button type="button" class="sr-copy" id="srCopy">Copy for WhatsApp</button>
     </div>
     <div class="tablewrap"><table class="sr-table">
-      <thead><tr><th class="l">#</th><th class="l">Store</th><th>App downloads</th></tr></thead>
+      <thead id="srHead"></thead>
       <tbody id="srRows"></tbody>
       <tfoot id="srFoot"></tfoot>
     </table></div>
@@ -176,7 +178,18 @@ const pc2 = (n) => n == null || isNaN(n) ? '—' : n.toFixed(2) + '%';
 const r1 = (n, d) => d ? Math.round(n / d * 1000) / 10 : null;
 const short = (s) => String(s || '').split(' [')[0].replace(/^KPN (Fresh )?/, '');
 const num = (c) => { if (c == null || c === '') return 0; const n = Number(String(c).split(',').join('')); return isFinite(n) ? n : 0; };
-const dkey = (s) => { const p = String(s || '').trim().split(/[\/\-]/).map(Number); return p.length === 3 ? p[2] * 10000 + p[1] * 100 + p[0] : 0; };
+// Dates in the sheet may be month/day/year (the sheet's locale) or day/month/year: build() picks the order.
+let DATE_ORDER = 'mdy';
+const dparts = (s) => String(s || '').trim().split(' ')[0].split(/[\/\-]/).map(Number);
+const dkey = (s) => { const p = dparts(s); if (p.length !== 3 || p.some(isNaN)) return 0;
+  const [m, d] = DATE_ORDER === 'mdy' ? [p[0], p[1]] : [p[1], p[0]]; const y = p[2] < 100 ? 2000 + p[2] : p[2];
+  return (m >= 1 && m <= 12 && d >= 1 && d <= 31) ? y * 10000 + m * 100 + d : 0; };
+const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const keyToDate = (k) => new Date(Date.UTC(Math.floor(k / 10000), Math.floor(k / 100) % 100 - 1, k % 100));
+const dateToKey = (d) => d.getUTCFullYear() * 10000 + (d.getUTCMonth() + 1) * 100 + d.getUTCDate();
+const showDate = (k) => { const d = keyToDate(k); return String(d.getUTCDate()).padStart(2, '0') + '/' + String(d.getUTCMonth() + 1).padStart(2, '0') + '/' + d.getUTCFullYear(); };
+const shortDate = (k) => { const d = keyToDate(k); return d.getUTCDate() + ' ' + MON[d.getUTCMonth()]; };
+const addDays = (k, n) => { const d = keyToDate(k); d.setUTCDate(d.getUTCDate() + n); return dateToKey(d); };
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 // Reads the Summary tab of the App download Google Sheet directly (sheet shared as 'Anyone with the link can view').
@@ -233,9 +246,13 @@ let MODEL = null, SELECTED = null;
 function build(grid) {
   // Summary tab: Code, Cluster, Outlet Name, Outlet_id, dt, NOB, Number, GNumber, ECOM, App download
   const out = {};
-  objs(grid).forEach((r) => {
+  const recs = objs(grid);
+  // A first part above 12 can only be a day; a second part above 12 can only be a day.
+  const ps = recs.map((r) => dparts(r.dt)).filter((p) => p.length === 3);
+  DATE_ORDER = ps.some((p) => p[0] > 12) ? 'dmy' : 'mdy';
+  recs.forEach((r) => {
     const id = r.Outlet_id || r.Code, k = id + '|' + dkey(r.dt);
-    const o = out[k] || (out[k] = {dt: r.dt, dt_key: dkey(r.dt), outlet_id: id, outlet_name: r['Outlet Name'] || id, cluster_manager: r.Cluster || '—', bills: 0, mobile: 0, gnumber: 0, ecom: 0, downloads: 0});
+    const dk = dkey(r.dt); const o = out[k] || (out[k] = {dt: dk ? showDate(dk) : r.dt, dt_key: dk, outlet_id: id, outlet_name: r['Outlet Name'] || id, cluster_manager: r.Cluster || '—', bills: 0, mobile: 0, gnumber: 0, ecom: 0, downloads: 0});
     o.bills += num(r.NOB); o.mobile += num(r.Number); o.gnumber += num(r.GNumber); o.ecom += num(r.ECOM); o.downloads += num(r['App download']);
   });
   const rows = Object.values(out).filter((r) => r.dt_key);
@@ -341,11 +358,24 @@ function drawTrend(days) {
 /* ---------- Store team report ---------- */
 let SR_TEXT = '';
 function renderStoreReport(list, day) {
-  $('srRows').innerHTML = list.map((r, i) => `<tr><td class="l">${i + 1}</td><td class="l">${esc(short(r.outlet_name))}</td><td class="dl">${fmt(r.downloads)}</td></tr>`).join('');
-  $('srFoot').innerHTML = `<tr><td class="l"></td><td class="l">Total</td><td>${fmt(day.downloads)}</td></tr>`;
-  SR_TEXT = ['*KPN Fresh – App downloads ' + day.dt + '*', '']
-    .concat(list.map((r, i) => `${i + 1}. ${short(r.outlet_name)} – *${fmt(r.downloads)}* download${r.downloads === 1 ? '' : 's'}`))
-    .concat(['', `*Total: ${fmt(day.downloads)}* downloads`]).join('\n');
+  const latest = MODEL.days.length ? MODEL.days[MODEL.days.length - 1].dt_key : day.dt_key;
+  const cols = [0, 1, 2, 3].map((n) => ({key: addDays(day.dt_key, -n), label: n === 0 ? (day.dt_key === latest ? 'Today' : 'Day') : 'D-' + n}));
+  const has = new Set(MODEL.rows.map((r) => r.dt_key));
+  const stores = {};
+  MODEL.rows.filter((r) => cols.some((c) => c.key === r.dt_key)).forEach((r) => {
+    const s = stores[r.outlet_id] || (stores[r.outlet_id] = {name: short(r.outlet_name), v: {}});
+    s.v[r.dt_key] = (s.v[r.dt_key] || 0) + r.downloads;
+  });
+  const val = (s, c) => has.has(c.key) ? (s.v[c.key] || 0) : null;
+  const rows = Object.values(stores).sort((a, b) => cols.reduce((x, c) => x || ((val(b, c) || 0) - (val(a, c) || 0)), 0) || a.name.localeCompare(b.name));
+  const tot = cols.map((c) => has.has(c.key) ? rows.reduce((x, s) => x + (s.v[c.key] || 0), 0) : null);
+  $('srHead').innerHTML = '<tr><th class="l">Store</th>' + cols.map((c) => `<th>${c.label}<small>${shortDate(c.key)}</small></th>`).join('') + '</tr>';
+  $('srRows').innerHTML = rows.map((s) => `<tr><td class="l">${esc(s.name)}</td>` + cols.map((c, i) => `<td${i === 0 ? ' class="today"' : ''}>${val(s, c) == null ? '—' : fmt(val(s, c))}</td>`).join('') + '</tr>').join('');
+  $('srFoot').innerHTML = '<tr><td class="l">Total</td>' + tot.map((v) => `<td>${v == null ? '—' : fmt(v)}</td>`).join('') + '</tr>';
+  const head = cols.map((c) => c.label + ' (' + shortDate(c.key) + ')');
+  SR_TEXT = ['*KPN Fresh – App downloads*', '_' + head.join(' | ') + '_', '']
+    .concat(rows.map((s) => `*${s.name}*: ` + cols.map((c) => (val(s, c) == null ? '–' : fmt(val(s, c)))).join(' | ')))
+    .concat(['', '*Total*: ' + tot.map((v) => v == null ? '–' : fmt(v)).join(' | ')]).join('\n');
 }
 $('srCopy').addEventListener('click', async () => {
   const btn = $('srCopy');
