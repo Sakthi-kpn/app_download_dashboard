@@ -73,7 +73,7 @@
   .sr-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
   .sr-copy{font:inherit;font-size:13px;height:36px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--emerald);cursor:pointer}
   .sr-copy:hover{background:#f3ead3}
-  .sr-table{font-size:15px}
+  .sr-table{font-size:15px;max-width:520px}
   .sr-table th{font-size:12px}
   .sr-table td,.sr-table th{padding:11px 12px}
   .sr-table tbody tr:nth-child(odd) td{background:#faf6ec}
@@ -150,7 +150,7 @@
       <button type="button" class="sr-copy" id="srCopy">Copy for WhatsApp</button>
     </div>
     <div class="tablewrap"><table class="sr-table">
-      <thead><tr><th class="l">#</th><th class="l">Store</th><th>App downloads</th><th>Bills</th><th>Conversion</th></tr></thead>
+      <thead><tr><th class="l">#</th><th class="l">Store</th><th>App downloads</th></tr></thead>
       <tbody id="srRows"></tbody>
       <tfoot id="srFoot"></tfoot>
     </table></div>
@@ -341,11 +341,11 @@ function drawTrend(days) {
 /* ---------- Store team report ---------- */
 let SR_TEXT = '';
 function renderStoreReport(list, day) {
-  $('srRows').innerHTML = list.map((r, i) => `<tr><td class="l">${i + 1}</td><td class="l">${esc(short(r.outlet_name))}</td><td class="dl">${fmt(r.downloads)}</td><td>${fmt(r.bills)}</td><td>${pc2(conv(r.downloads, r.bills))}</td></tr>`).join('');
-  $('srFoot').innerHTML = `<tr><td class="l"></td><td class="l">Total</td><td>${fmt(day.downloads)}</td><td>${fmt(day.bills)}</td><td>${pc2(conv(day.downloads, day.bills))}</td></tr>`;
+  $('srRows').innerHTML = list.map((r, i) => `<tr><td class="l">${i + 1}</td><td class="l">${esc(short(r.outlet_name))}</td><td class="dl">${fmt(r.downloads)}</td></tr>`).join('');
+  $('srFoot').innerHTML = `<tr><td class="l"></td><td class="l">Total</td><td>${fmt(day.downloads)}</td></tr>`;
   SR_TEXT = ['*KPN Fresh – App downloads ' + day.dt + '*', '']
-    .concat(list.map((r, i) => `${i + 1}. ${short(r.outlet_name)} – *${fmt(r.downloads)}* download${r.downloads === 1 ? '' : 's'} (${fmt(r.bills)} bills, ${pc2(conv(r.downloads, r.bills))})`))
-    .concat(['', `*Total: ${fmt(day.downloads)}* downloads from ${fmt(day.bills)} bills (${pc2(conv(day.downloads, day.bills))})`]).join('\n');
+    .concat(list.map((r, i) => `${i + 1}. ${short(r.outlet_name)} – *${fmt(r.downloads)}* download${r.downloads === 1 ? '' : 's'}`))
+    .concat(['', `*Total: ${fmt(day.downloads)}* downloads`]).join('\n');
 }
 $('srCopy').addEventListener('click', async () => {
   const btn = $('srCopy');
