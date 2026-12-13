@@ -73,7 +73,9 @@
   .sr-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
   .sr-copy{font:inherit;font-size:13px;height:36px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--emerald);cursor:pointer}
   .sr-copy:hover{background:#f3ead3}
-  .sr-table{font-size:15px;max-width:640px}
+  .sr-table{font-size:15px}
+  .sr-grid{grid-template-columns:repeat(auto-fit,minmax(360px,1fr))}
+  .sr-msg{margin:0;white-space:pre-wrap;word-break:break-word;font:14px/1.6 var(--sans);background:#f4f9f5;border:1px solid #d6e8dc;border-left:4px solid #25d366;border-radius:10px;padding:14px 16px;color:var(--fg);user-select:all}
   .sr-table th small{display:block;font-size:11px;letter-spacing:0;text-transform:none;color:var(--muted);font-weight:400;margin-top:2px}
   .sr-table td.today{font-weight:600;color:var(--emerald);background:rgba(184,145,58,.08)}
   .sr-table th{font-size:12px}
@@ -143,19 +145,26 @@
     </table></div>
   </section>
 
-  <section class="card" id="storeReport">
-    <div class="sr-head">
-      <div>
-        <h2>Store team report</h2>
-        <p class="cap">App downloads by store for the selected day and the 3 days before.</p>
-      </div>
-      <button type="button" class="sr-copy" id="srCopy">Copy for WhatsApp</button>
+  <section class="grid2 sr-grid">
+    <div class="card" id="storeReport">
+      <h2>Store team report</h2>
+      <p class="cap">App downloads by store for the selected day and the 3 days before.</p>
+      <div class="tablewrap"><table class="sr-table">
+        <thead id="srHead"></thead>
+        <tbody id="srRows"></tbody>
+        <tfoot id="srFoot"></tfoot>
+      </table></div>
     </div>
-    <div class="tablewrap"><table class="sr-table">
-      <thead id="srHead"></thead>
-      <tbody id="srRows"></tbody>
-      <tfoot id="srFoot"></tfoot>
-    </table></div>
+    <div class="card" id="storeMsg">
+      <div class="sr-head">
+        <div>
+          <h2>Message for store group</h2>
+          <p class="cap">Copy and paste into the store team WhatsApp group.</p>
+        </div>
+        <button type="button" class="sr-copy" id="srCopy">Copy</button>
+      </div>
+      <pre class="sr-msg" id="srText">—</pre>
+    </div>
   </section>
 
   <details>
@@ -187,8 +196,8 @@ const dkey = (s) => { const p = dparts(s); if (p.length !== 3 || p.some(isNaN)) 
 const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const keyToDate = (k) => new Date(Date.UTC(Math.floor(k / 10000), Math.floor(k / 100) % 100 - 1, k % 100));
 const dateToKey = (d) => d.getUTCFullYear() * 10000 + (d.getUTCMonth() + 1) * 100 + d.getUTCDate();
-const showDate = (k) => { const d = keyToDate(k); return String(d.getUTCDate()).padStart(2, '0') + '/' + String(d.getUTCMonth() + 1).padStart(2, '0') + '/' + d.getUTCFullYear(); };
-const shortDate = (k) => { const d = keyToDate(k); return d.getUTCDate() + ' ' + MON[d.getUTCMonth()]; };
+const showDate = (k) => { const d = keyToDate(k); return String(d.getUTCDate()).padStart(2, '0') + '-' + String(d.getUTCMonth() + 1).padStart(2, '0') + '-' + d.getUTCFullYear(); };
+const shortDate = (k) => showDate(k);
 const addDays = (k, n) => { const d = keyToDate(k); d.setUTCDate(d.getUTCDate() + n); return dateToKey(d); };
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
@@ -372,16 +381,18 @@ function renderStoreReport(list, day) {
   $('srHead').innerHTML = '<tr><th class="l">Store</th>' + cols.map((c) => `<th>${c.label}<small>${shortDate(c.key)}</small></th>`).join('') + '</tr>';
   $('srRows').innerHTML = rows.map((s) => `<tr><td class="l">${esc(s.name)}</td>` + cols.map((c, i) => `<td${i === 0 ? ' class="today"' : ''}>${val(s, c) == null ? '—' : fmt(val(s, c))}</td>`).join('') + '</tr>').join('');
   $('srFoot').innerHTML = '<tr><td class="l">Total</td>' + tot.map((v) => `<td>${v == null ? '—' : fmt(v)}</td>`).join('') + '</tr>';
-  const head = cols.map((c) => c.label + ' (' + shortDate(c.key) + ')');
-  SR_TEXT = ['*KPN Fresh – App downloads*', '_' + head.join(' | ') + '_', '']
-    .concat(rows.map((s) => `*${s.name}*: ` + cols.map((c) => (val(s, c) == null ? '–' : fmt(val(s, c)))).join(' | ')))
-    .concat(['', '*Total*: ' + tot.map((v) => v == null ? '–' : fmt(v)).join(' | ')]).join('\n');
+  const cell = (v) => v == null ? '–' : fmt(v);
+  SR_TEXT = ['*KPN Fresh – App downloads*', (cols[0].label === 'Today' ? 'Today: ' : 'Date: ') + showDate(cols[0].key), '',
+    '*Store | ' + cols.map((c) => c.label).join(' | ') + '*']
+    .concat(rows.map((s) => s.name + ' | ' + cols.map((c) => cell(val(s, c))).join(' | ')))
+    .concat(['*Total | ' + tot.map(cell).join(' | ') + '*']).join('\n');
+  $('srText').textContent = SR_TEXT;
 }
 $('srCopy').addEventListener('click', async () => {
   const btn = $('srCopy');
   try { await navigator.clipboard.writeText(SR_TEXT); btn.textContent = 'Copied ✓'; }
   catch (e) { const ta = document.createElement('textarea'); ta.value = SR_TEXT; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); btn.textContent = 'Copied ✓'; }
-  setTimeout(() => { btn.textContent = 'Copy for WhatsApp'; }, 2000);
+  setTimeout(() => { btn.textContent = 'Copy'; }, 2000);
 });
 
 /* ---------- Load ---------- */
