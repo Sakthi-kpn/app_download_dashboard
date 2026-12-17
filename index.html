@@ -73,8 +73,10 @@
   .sr-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
   .sr-copy{font:inherit;font-size:13px;height:36px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--emerald);cursor:pointer}
   .sr-copy:hover{background:#f3ead3}
-  .sr-table{font-size:15px;max-width:860px}
+  .sr-table{font-size:15px;max-width:1100px}
   .sr-table th small{display:block;font-size:11px;letter-spacing:0;text-transform:none;color:var(--muted);font-weight:400;margin-top:2px}
+  .sr-table th.mtd,.sr-table td.mtd{border-left:2px solid var(--gold-soft)}
+  .sr-table td.mtd{font-weight:600;color:var(--emerald)}
   .sr-table td.today{font-weight:600;color:var(--emerald);background:rgba(184,145,58,.08)}
   .sr-table th{font-size:12px}
   .sr-table td,.sr-table th{padding:11px 12px}
@@ -365,17 +367,27 @@ function renderStoreReport(list, day) {
   const latest = MODEL.days.length ? MODEL.days[MODEL.days.length - 1].dt_key : day.dt_key;
   const cols = [0, 1, 2, 3].map((n) => ({key: addDays(day.dt_key, -n), label: n === 0 ? (day.dt_key === latest ? 'Today' : 'Day') : 'D-' + n}));
   const has = new Set(MODEL.rows.map((r) => r.dt_key));
+  // Month to date: the 1st of the selected day's month up to and including the selected day.
+  const mStart = Math.floor(day.dt_key / 100) * 100 + 1;
+  const inMtd = (k) => k >= mStart && k <= day.dt_key;
   const stores = {};
-  MODEL.rows.filter((r) => cols.some((c) => c.key === r.dt_key)).forEach((r) => {
-    const s = stores[r.outlet_id] || (stores[r.outlet_id] = {name: short(r.outlet_name), cluster: r.cluster_manager, v: {}});
+  MODEL.rows.filter((r) => inMtd(r.dt_key) || cols.some((c) => c.key === r.dt_key)).forEach((r) => {
+    const s = stores[r.outlet_id] || (stores[r.outlet_id] = {name: short(r.outlet_name), cluster: r.cluster_manager, v: {}, mtd: 0, mtdAct: 0});
     s.v[r.dt_key] = (s.v[r.dt_key] || 0) + r.downloads;
+    if (inMtd(r.dt_key)) { s.mtd += r.downloads; s.mtdAct += r.activated || 0; }
   });
   const val = (s, c) => has.has(c.key) ? (s.v[c.key] || 0) : null;
-  const rows = Object.values(stores).sort((a, b) => cols.reduce((x, c) => x || ((val(b, c) || 0) - (val(a, c) || 0)), 0) || a.name.localeCompare(b.name));
+  const rows = Object.values(stores).sort((a, b) => cols.reduce((x, c) => x || ((val(b, c) || 0) - (val(a, c) || 0)), 0) || b.mtd - a.mtd || a.name.localeCompare(b.name));
   const tot = cols.map((c) => has.has(c.key) ? rows.reduce((x, s) => x + (s.v[c.key] || 0), 0) : null);
-  $('srHead').innerHTML = '<tr><th class="l">Store</th><th class="l">Cluster</th>' + cols.map((c) => `<th>${c.label}<small>${shortDate(c.key)}</small></th>`).join('') + '</tr>';
-  $('srRows').innerHTML = rows.map((s) => `<tr><td class="l">${esc(s.name)}</td><td class="l">${esc(s.cluster)}</td>` + cols.map((c, i) => `<td${i === 0 ? ' class="today"' : ''}>${val(s, c) == null ? '—' : fmt(val(s, c))}</td>`).join('') + '</tr>').join('');
-  $('srFoot').innerHTML = '<tr><td class="l">Total</td><td></td>' + tot.map((v) => `<td>${v == null ? '—' : fmt(v)}</td>`).join('') + '</tr>';
+  const totMtd = rows.reduce((x, s) => x + s.mtd, 0), totAct = rows.reduce((x, s) => x + s.mtdAct, 0);
+  const mLabel = MON[Math.floor(day.dt_key / 100) % 100 - 1] + ' ' + Math.floor(day.dt_key / 10000);
+  $('srHead').innerHTML = '<tr><th class="l">Store</th><th class="l">Cluster</th>' + cols.map((c) => `<th>${c.label}<small>${shortDate(c.key)}</small></th>`).join('') +
+    `<th class="mtd">MTD app download<small>${mLabel}</small></th><th>Activation %<small>MTD, within 7 days</small></th></tr>`;
+  $('srRows').innerHTML = rows.map((s) => `<tr><td class="l">${esc(s.name)}</td><td class="l">${esc(s.cluster)}</td>` +
+    cols.map((c, i) => `<td${i === 0 ? ' class="today"' : ''}>${val(s, c) == null ? '—' : fmt(val(s, c))}</td>`).join('') +
+    `<td class="mtd">${fmt(s.mtd)}</td><td>${pct(r1(s.mtdAct, s.mtd))}</td></tr>`).join('');
+  $('srFoot').innerHTML = '<tr><td class="l">Total</td><td></td>' + tot.map((v) => `<td>${v == null ? '—' : fmt(v)}</td>`).join('') +
+    `<td class="mtd">${fmt(totMtd)}</td><td>${pct(r1(totAct, totMtd))}</td></tr>`;
 }
 
 /* ---------- Load ---------- */
