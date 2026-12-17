@@ -54,6 +54,9 @@
   .chart svg{display:block;width:100%;overflow:visible}
   .chart text{font-size:12px;fill:var(--fg);font-family:var(--sans)}
   .chart text.m{fill:var(--muted)}
+  .chart text.a{font-weight:600;fill:#8a6420}
+  .legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin:-6px 0 10px}
+  .legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
   .chart text.v{font-weight:600;fill:var(--emerald)}
   .tip{position:absolute;pointer-events:none;background:#fffdf8;border:1px solid var(--gold-soft);box-shadow:0 10px 30px rgba(15,61,46,.15);border-radius:10px;padding:8px 10px;font-size:12px;white-space:nowrap;z-index:2;display:none}
   .tablewrap{overflow-x:auto}
@@ -121,8 +124,9 @@
       <div class="chart" id="outletChart"></div>
     </div>
     <div class="card">
-      <h2>Coupon downloads by day</h2>
-      <p class="cap">Every date in the Summary tab, all drive outlets.</p>
+      <h2>Downloads &amp; activation by day</h2>
+      <p class="cap">Every date in the Summary tab, all drive outlets. Recent days’ activation can still rise until their 7 days are up.</p>
+      <div class="legend"><span><i style="background:#1f7a52"></i>App downloads</span><span><i style="background:#c9a24a"></i>Activated within 7 days</span></div>
       <div class="chart" id="trendChart"></div>
     </div>
   </section>
@@ -337,26 +341,34 @@ function drawOutlets(list) {
 
 function drawTrend(days) {
   const box = $('trendChart'); box.innerHTML = '';
-  const W = box.clientWidth || 340, H = 200, m = {t: 18, b: 26, l: 4, r: 4};
-  const svg = el('svg', {viewBox: `0 0 ${W} ${H}`, height: H, role: 'img', 'aria-label': 'Coupon downloads by day'}, box);
-  const defs = el('defs', {}, svg); const lg = el('linearGradient', {id: 'gCol', x1: 0, x2: 0, y1: 0, y2: 1}, defs);
+  const W = box.clientWidth || 340, H = 220, m = {t: 20, b: 26, l: 4, r: 4};
+  const svg = el('svg', {viewBox: `0 0 ${W} ${H}`, height: H, role: 'img', 'aria-label': 'Coupon downloads and activated within 7 days, by day: ' + days.map((d) => d.dt + ' ' + d.downloads + ' downloads, ' + (d.activated || 0) + ' activated').join('; ')}, box);
+  const defs = el('defs', {}, svg);
+  const lg = el('linearGradient', {id: 'gCol', x1: 0, x2: 0, y1: 0, y2: 1}, defs);
   el('stop', {offset: '0%', 'stop-color': '#1f7a52'}, lg); el('stop', {offset: '100%', 'stop-color': '#0f3d2e'}, lg);
+  const la = el('linearGradient', {id: 'gAct', x1: 0, x2: 0, y1: 0, y2: 1}, defs);
+  el('stop', {offset: '0%', 'stop-color': '#d9b45a'}, la); el('stop', {offset: '100%', 'stop-color': '#a67c2e'}, la);
   const tip = tipper(box);
-  const max = Math.max(1, ...days.map((d) => d.downloads));
-  const band = (W - m.l - m.r) / days.length, bw = Math.min(band * 0.75, 56);
+  const max = Math.max(1, ...days.map((d) => d.downloads), ...days.map((d) => d.activated || 0));
+  const band = (W - m.l - m.r) / days.length;
+  const bw = Math.min(band * 0.36, 30), gap = Math.min(4, band * 0.04);   // two bars per day
   const y = (v) => H - m.b - v / max * (H - m.t - m.b);
   el('line', {x1: m.l, x2: W - m.r, y1: H - m.b, y2: H - m.b, stroke: 'var(--line)'}, svg);
   const every = Math.max(1, Math.ceil(days.length / Math.max(1, Math.floor(W / 80))));
+  const small = bw < 18;   // narrow bars: smaller value labels
   days.forEach((d, i) => {
-    const cx = m.l + band * i + band / 2;
+    const cx = m.l + band * i + band / 2, act = d.activated || 0, sel = d.dt_key === SELECTED;
     const g = el('g', {}, svg);
     el('rect', {x: cx - band / 2, y: 0, width: band, height: H, fill: 'transparent'}, g);
-    el('rect', {x: cx - bw / 2, y: y(d.downloads), width: bw, height: H - m.b - y(d.downloads), rx: 6, fill: d.dt_key === SELECTED ? 'url(#gCol)' : 'var(--brand-soft)'}, g);
-    el('text', {x: cx, y: y(d.downloads) - 6, 'text-anchor': 'middle', class: 'v'}, g).textContent = fmt(d.downloads);
+    const xd = cx - gap / 2 - bw, xa = cx + gap / 2;
+    el('rect', {x: xd, y: y(d.downloads), width: bw, height: H - m.b - y(d.downloads), rx: 5, fill: sel ? 'url(#gCol)' : 'var(--brand-soft)'}, g);
+    el('rect', {x: xa, y: y(act), width: bw, height: Math.max(0, H - m.b - y(act)), rx: 5, fill: sel ? 'url(#gAct)' : 'var(--gold-soft)'}, g);
+    el('text', {x: xd + bw / 2, y: y(d.downloads) - 5, 'text-anchor': 'middle', class: 'v', 'font-size': small ? 10 : 12}, g).textContent = fmt(d.downloads);
+    el('text', {x: xa + bw / 2, y: y(act) - 5, 'text-anchor': 'middle', class: 'a', 'font-size': small ? 10 : 12}, g).textContent = fmt(act);
     if (i % every === 0) el('text', {x: cx, y: H - 8, 'text-anchor': 'middle', class: 'm'}, g).textContent = d.dt;
     g.style.cursor = 'pointer';
     g.addEventListener('click', () => { SELECTED = d.dt_key; $('dateSel').value = String(d.dt_key); render(); });
-    g.addEventListener('mousemove', (ev) => tip.show(ev, [d.dt, 'Coupon downloads ' + fmt(d.downloads), 'Download conversion ' + pc2(conv(d.downloads, d.bills)), 'Bills ' + fmt(d.bills) + ' across ' + d.outlets + ' outlets']));
+    g.addEventListener('mousemove', (ev) => tip.show(ev, [d.dt, 'Coupon downloads ' + fmt(d.downloads), 'Activated within 7 days ' + fmt(act) + ' (' + pct(r1(act, d.downloads)) + ')', 'Download conversion ' + pc2(conv(d.downloads, d.bills)), 'Bills ' + fmt(d.bills) + ' across ' + d.outlets + ' outlets']));
     g.addEventListener('mouseleave', () => tip.hide());
   });
 }
