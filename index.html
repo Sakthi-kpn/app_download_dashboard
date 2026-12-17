@@ -38,7 +38,7 @@
   .hero button:hover,.hero select:hover{background:rgba(255,255,255,.16)}
   @media (max-width:560px){.title-block{padding-left:0;border-left:none}.brand{gap:12px}.logo-tile{width:48px;height:48px}}
   .wrap{max-width:1200px;margin:-18px auto 0;padding:0 20px 48px;display:flex;flex-direction:column;gap:22px;position:relative}
-  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:14px}
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(148px,1fr));gap:12px}
   .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:20px;min-width:0;box-shadow:var(--shadow)}
   .kpis .card{position:relative;overflow:hidden}
   .kpis .card::before{content:"";position:absolute;left:0;top:0;right:0;height:3px;background:linear-gradient(90deg,var(--gold),var(--gold-soft))}
@@ -105,6 +105,7 @@
   <section class="kpis">
     <div class="card hero-kpi"><div class="lbl">Current day app download count</div><div class="val" id="kDl">—</div></div>
     <div class="card"><div class="lbl">Download conversion</div><div class="val" id="kPer">—</div></div>
+    <div class="card"><div class="lbl">Activated in 7 days</div><div class="val" id="kAct">—</div><div class="note" id="kActPct"></div></div>
     <div class="card"><div class="lbl">Bills (NOB)</div><div class="val" id="kBills">—</div><div class="note" id="kOutlets"></div></div>
     <div class="card"><div class="lbl">Bills with mobile</div><div class="val" id="kMob">—</div><div class="note" id="kMobPct"></div></div>
     <div class="card"><div class="lbl">Unique mobile number count</div><div class="val" id="kG">—</div></div>
@@ -128,7 +129,7 @@
     <h2>Outlet detail</h2>
     <p class="cap">Selected date, sorted by coupon downloads.</p>
     <div class="tablewrap"><table>
-      <thead><tr><th class="l">Outlet</th><th class="l">Cluster manager</th><th>Bills</th><th>With mobile</th><th>Mobile %</th><th>Unique mobiles</th><th>Already have app</th><th>Coupon downloads</th><th>Conversion %</th></tr></thead>
+      <thead><tr><th class="l">Outlet</th><th class="l">Cluster manager</th><th>Bills</th><th>With mobile</th><th>Mobile %</th><th>Unique mobiles</th><th>Already have app</th><th>Coupon downloads</th><th>Conversion %</th><th>Activated (7 days)</th><th>Activation %</th></tr></thead>
       <tbody id="outletRows"></tbody>
       <tfoot id="outletFoot"></tfoot>
     </table></div>
@@ -138,7 +139,7 @@
     <h2>By cluster manager</h2>
     <p class="cap">Selected date.</p>
     <div class="tablewrap"><table>
-      <thead><tr><th class="l">Cluster manager</th><th>Outlets</th><th>Bills</th><th>Mobile %</th><th>Already have app</th><th>Coupon downloads</th><th>Conversion %</th></tr></thead>
+      <thead><tr><th class="l">Cluster manager</th><th>Outlets</th><th>Bills</th><th>Mobile %</th><th>Already have app</th><th>Coupon downloads</th><th>Conversion %</th><th>Activated (7 days)</th><th>Activation %</th></tr></thead>
       <tbody id="clusterRows"></tbody>
     </table></div>
   </section>
@@ -154,7 +155,7 @@
 
   <details>
     <summary>How these numbers are worked out</summary>
-    <p>All numbers are read live from the <b>Summary</b> tab of the App download Google Sheet: one row per outlet per day with its coupon code, cluster, NOB, Number (bills with mobile), GNumber (unique mobile numbers), ECOM (already have the app) and App download. Dates are read as day/month/year. Mobile % = bills with mobile ÷ NOB; Download conversion = total app downloads ÷ total NOB. The sheet refreshes itself every hour; this page re-reads it every 15 minutes and when you come back to the tab.</p>
+    <p>All numbers are read live from the <b>Summary</b> tab of the App download Google Sheet: one row per outlet per day with its coupon code, cluster, NOB, Number (bills with mobile), GNumber (unique mobile numbers), ECOM (already have the app), App download and Activation with 7days. Dates are read as day/month/year. Mobile % = bills with mobile ÷ NOB; Download conversion = total app downloads ÷ total NOB. Activation % = activated within 7 days ÷ app downloads; recent days can still rise until their 7 days are up. The sheet refreshes itself every hour; this page re-reads it every 15 minutes and when you come back to the tab.</p>
   </details>
   <footer>KPN <span>Fresh</span> · App Download Dashboard</footer>
 </div>
@@ -175,7 +176,13 @@ const num = (c) => { if (c == null || c === '') return 0; const n = Number(Strin
 // Dates in the sheet may be month/day/year (the sheet's locale) or day/month/year: build() picks the order.
 let DATE_ORDER = 'mdy';
 const dparts = (s) => String(s || '').trim().split(' ')[0].split(/[\/\-]/).map(Number);
-const dkey = (s) => { const p = dparts(s); if (p.length !== 3 || p.some(isNaN)) return 0;
+const MONTHS = {jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12};
+const ymd = (y, m, d) => { y = y < 100 ? 2000 + y : y; return (m >= 1 && m <= 12 && d >= 1 && d <= 31) ? y * 10000 + m * 100 + d : 0; };
+const dkey = (s) => { const str = String(s || '').trim(); let x;
+  if ((x = str.match(/^(\d{1,2})[\s\-\/.]+([A-Za-z]{3,})[\s\-\/.,]+(\d{2,4})/))) return ymd(+x[3], MONTHS[x[2].slice(0, 3).toLowerCase()], +x[1]);   // 12-Dec-2026
+  if ((x = str.match(/^([A-Za-z]{3,})[\s\-\/.]+(\d{1,2})[\s\-\/.,]+(\d{2,4})/))) return ymd(+x[3], MONTHS[x[1].slice(0, 3).toLowerCase()], +x[2]);   // Dec 12, 2026
+  if ((x = str.match(/^(\d{4})[\-\/](\d{1,2})[\-\/](\d{1,2})/))) return ymd(+x[1], +x[2], +x[3]);                                                // 2026-12-12
+  const p = dparts(s); if (p.length !== 3 || p.some(isNaN)) return 0;
   const [m, d] = DATE_ORDER === 'mdy' ? [p[0], p[1]] : [p[1], p[0]]; const y = p[2] < 100 ? 2000 + p[2] : p[2];
   return (m >= 1 && m <= 12 && d >= 1 && d <= 31) ? y * 10000 + m * 100 + d : 0; };
 const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -236,23 +243,25 @@ async function fetchRange(sheet, range) {
 const objs = (grid) => { const h = (grid[0] || []).map((x) => String(x).trim()); return grid.slice(1).filter((r) => r[0] && String(r[0]).trim()).map((r) => Object.fromEntries(h.map((k, i) => [k, r[i] == null ? '' : String(r[i]).trim()]))); };
 
 /* ---------- Model ---------- */
-let MODEL = null, SELECTED = null;
+let MODEL = null, SELECTED = null, ACT_COL = 'Activation with 7days';
 function build(grid) {
   // Summary tab: Code, Cluster, Outlet Name, Outlet_id, dt, NOB, Number, GNumber, ECOM, App download
   const out = {};
   const recs = objs(grid);
+  // Column K: 'Activation with 7days' (found by name, so a renamed header still works if it mentions activation).
+  ACT_COL = ((grid[0] || []).map((h) => String(h).trim()).find((h) => /activation/i.test(h) && !/^not/i.test(h))) || 'Activation with 7days';
   // A first part above 12 can only be a day; a second part above 12 can only be a day.
   const ps = recs.map((r) => dparts(r.dt)).filter((p) => p.length === 3);
   DATE_ORDER = ps.some((p) => p[0] > 12) ? 'dmy' : 'mdy';
   recs.forEach((r) => {
     const id = r.Outlet_id || r.Code, k = id + '|' + dkey(r.dt);
-    const dk = dkey(r.dt); const o = out[k] || (out[k] = {dt: dk ? showDate(dk) : r.dt, dt_key: dk, outlet_id: id, outlet_name: r['Outlet Name'] || id, cluster_manager: r.Cluster || '—', bills: 0, mobile: 0, gnumber: 0, ecom: 0, downloads: 0});
-    o.bills += num(r.NOB); o.mobile += num(r.Number); o.gnumber += num(r.GNumber); o.ecom += num(r.ECOM); o.downloads += num(r['App download']);
+    const dk = dkey(r.dt); const o = out[k] || (out[k] = {dt: dk ? showDate(dk) : r.dt, dt_key: dk, outlet_id: id, outlet_name: r['Outlet Name'] || id, cluster_manager: r.Cluster || '—', bills: 0, mobile: 0, gnumber: 0, ecom: 0, downloads: 0, activated: 0});
+    o.bills += num(r.NOB); o.mobile += num(r.Number); o.gnumber += num(r.GNumber); o.ecom += num(r.ECOM); o.downloads += num(r['App download']); o.activated += num(r[ACT_COL] != null ? r[ACT_COL] : '');
   });
   const rows = Object.values(out).filter((r) => r.dt_key);
   const days = {};
   rows.forEach((r) => { const d = days[r.dt_key] || (days[r.dt_key] = {dt: r.dt, dt_key: r.dt_key, outlets: 0, bills: 0, mobile: 0, gnumber: 0, ecom: 0, downloads: 0});
-    d.outlets++; ['bills','mobile','gnumber','ecom','downloads'].forEach((k) => d[k] += r[k]); });
+    d.outlets++; ['bills','mobile','gnumber','ecom','downloads','activated'].forEach((k) => d[k] = (d[k] || 0) + r[k]); });
   return {rows, days: Object.values(days).sort((a, b) => a.dt_key - b.dt_key)};
 }
 
@@ -276,17 +285,19 @@ function render() {
     leadLine(list);
   $('kDl').textContent = fmt(day.downloads);
   $('kPer').textContent = pc2(per100);
+  $('kAct').textContent = fmt(day.activated);
+  $('kActPct').textContent = pct(r1(day.activated, day.downloads)) + ' of downloads';
   $('kBills').textContent = fmt(day.bills); $('kOutlets').textContent = day.outlets + ' outlets in the drive';
   $('kMob').textContent = fmt(day.mobile); $('kMobPct').textContent = pct(r1(day.mobile, day.bills)) + ' of bills';
   $('kG').textContent = fmt(day.gnumber);
   $('kE').textContent = fmt(day.ecom); $('kEPct').textContent = pct(r1(day.ecom, day.bills)) + ' of bills';
 
-  $('outletRows').innerHTML = list.map((r) => `<tr><td class="l">${esc(short(r.outlet_name))}</td><td class="l">${esc(r.cluster_manager)}</td><td>${fmt(r.bills)}</td><td>${fmt(r.mobile)}</td><td>${pct(r1(r.mobile, r.bills))}</td><td>${fmt(r.gnumber)}</td><td>${fmt(r.ecom)}</td><td>${fmt(r.downloads)}</td><td>${pc2(conv(r.downloads, r.bills))}</td></tr>`).join('');
-  $('outletFoot').innerHTML = `<tr><td class="l">Total</td><td></td><td>${fmt(day.bills)}</td><td>${fmt(day.mobile)}</td><td>${pct(r1(day.mobile, day.bills))}</td><td>${fmt(day.gnumber)}</td><td>${fmt(day.ecom)}</td><td>${fmt(day.downloads)}</td><td>${pc2(per100)}</td></tr>`;
+  $('outletRows').innerHTML = list.map((r) => `<tr><td class="l">${esc(short(r.outlet_name))}</td><td class="l">${esc(r.cluster_manager)}</td><td>${fmt(r.bills)}</td><td>${fmt(r.mobile)}</td><td>${pct(r1(r.mobile, r.bills))}</td><td>${fmt(r.gnumber)}</td><td>${fmt(r.ecom)}</td><td>${fmt(r.downloads)}</td><td>${pc2(conv(r.downloads, r.bills))}</td><td>${fmt(r.activated)}</td><td>${pct(r1(r.activated, r.downloads))}</td></tr>`).join('');
+  $('outletFoot').innerHTML = `<tr><td class="l">Total</td><td></td><td>${fmt(day.bills)}</td><td>${fmt(day.mobile)}</td><td>${pct(r1(day.mobile, day.bills))}</td><td>${fmt(day.gnumber)}</td><td>${fmt(day.ecom)}</td><td>${fmt(day.downloads)}</td><td>${pc2(per100)}</td><td>${fmt(day.activated)}</td><td>${pct(r1(day.activated, day.downloads))}</td></tr>`;
 
   const cm = {};
-  list.forEach((r) => { const x = cm[r.cluster_manager] || (cm[r.cluster_manager] = {name: r.cluster_manager, outlets: 0, bills: 0, mobile: 0, ecom: 0, downloads: 0}); x.outlets++; ['bills','mobile','ecom','downloads'].forEach((k) => x[k] += r[k]); });
-  $('clusterRows').innerHTML = Object.values(cm).sort((a, b) => b.downloads - a.downloads).map((x) => `<tr><td class="l">${esc(x.name)}</td><td>${x.outlets}</td><td>${fmt(x.bills)}</td><td>${pct(r1(x.mobile, x.bills))}</td><td>${fmt(x.ecom)}</td><td>${fmt(x.downloads)}</td><td>${pc2(conv(x.downloads, x.bills))}</td></tr>`).join('');
+  list.forEach((r) => { const x = cm[r.cluster_manager] || (cm[r.cluster_manager] = {name: r.cluster_manager, outlets: 0, bills: 0, mobile: 0, ecom: 0, downloads: 0, activated: 0}); x.outlets++; ['bills','mobile','ecom','downloads','activated'].forEach((k) => x[k] += r[k]); });
+  $('clusterRows').innerHTML = Object.values(cm).sort((a, b) => b.downloads - a.downloads).map((x) => `<tr><td class="l">${esc(x.name)}</td><td>${x.outlets}</td><td>${fmt(x.bills)}</td><td>${pct(r1(x.mobile, x.bills))}</td><td>${fmt(x.ecom)}</td><td>${fmt(x.downloads)}</td><td>${pc2(conv(x.downloads, x.bills))}</td><td>${fmt(x.activated)}</td><td>${pct(r1(x.activated, x.downloads))}</td></tr>`).join('');
 
   drawOutlets(list); drawTrend(days);
   renderStoreReport(list, day);
@@ -317,7 +328,7 @@ function drawOutlets(list) {
     el('rect', {y: 20, height: 4, rx: 2, width: W - 40, fill: '#efe7d4'}, g);
     el('rect', {y: 18, height: 12, rx: 6, width: w, fill: 'url(#gBar)'}, g);
     el('text', {x: w + 8, y: 29, class: 'v'}, g).textContent = fmt(r.downloads);
-    g.addEventListener('mousemove', (ev) => tip.show(ev, [short(r.outlet_name) + ' (' + r.outlet_id + ')', 'Cluster manager ' + r.cluster_manager, 'Coupon downloads ' + fmt(r.downloads), 'Bills ' + fmt(r.bills) + ' · with mobile ' + pct(r1(r.mobile, r.bills)), 'Already have the app ' + fmt(r.ecom)]));
+    g.addEventListener('mousemove', (ev) => tip.show(ev, [short(r.outlet_name) + ' (' + r.outlet_id + ')', 'Cluster manager ' + r.cluster_manager, 'Coupon downloads ' + fmt(r.downloads), 'Activated within 7 days ' + fmt(r.activated) + ' (' + pct(r1(r.activated, r.downloads)) + ')', 'Bills ' + fmt(r.bills) + ' · with mobile ' + pct(r1(r.mobile, r.bills)), 'Already have the app ' + fmt(r.ecom)]));
     g.addEventListener('mouseleave', () => tip.hide());
   });
 }
@@ -371,7 +382,7 @@ function renderStoreReport(list, day) {
 async function load() {
   let src;
   try {
-    src = await fetchRange('Summary', 'A1:J20000');
+    src = await fetchRange('Summary', 'A1:L20000');
   } catch (e) {
     // Keep what is on screen; only say so when nothing has loaded yet.
     if (!MODEL) $('takeaway').textContent = 'Could not read the Summary tab of the Google Sheet (' + (e && e.message || e) + '). Check the sheet is shared as Anyone with the link can view, then press Refresh.';
