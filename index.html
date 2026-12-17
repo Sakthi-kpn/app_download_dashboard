@@ -126,7 +126,7 @@
     <div class="card">
       <h2>Downloads &amp; activation by day</h2>
       <p class="cap">Every date in the Summary tab, all drive outlets. Recent days’ activation can still rise until their 7 days are up.</p>
-      <div class="legend"><span><i style="background:#1f7a52"></i>App downloads</span><span><i style="background:#c9a24a"></i>Activated in 7 days</span></div>
+      <div class="legend"><span><i style="background:#1f7a52"></i>App downloads</span><span><i style="background:#c9962e;height:3px;width:16px;border-radius:2px;vertical-align:3px"></i>Activated in 7 days</span></div>
       <div class="chart" id="trendChart"></div>
     </div>
   </section>
@@ -342,44 +342,45 @@ function drawOutlets(list) {
 function drawTrend(days) {
   const box = $('trendChart'); box.innerHTML = '';
   const W = box.clientWidth || 340, H = 230, m = {t: 22, b: 28, l: 4, r: 4};
-  const svg = el('svg', {viewBox: `0 0 ${W} ${H}`, height: H, role: 'img', 'aria-label': 'App downloads by day, with the part activated within 7 days: ' + days.map((d) => d.dt + ' ' + d.downloads + ' downloads, ' + (d.activated || 0) + ' activated').join('; ')}, box);
+  const svg = el('svg', {viewBox: `0 0 ${W} ${H}`, height: H, role: 'img', 'aria-label': 'App downloads by day as bars, with activated within 7 days as a line: ' + days.map((d) => d.dt + ' ' + d.downloads + ' downloads, ' + (d.activated || 0) + ' activated').join('; ')}, box);
   const defs = el('defs', {}, svg);
   const lg = el('linearGradient', {id: 'gCol', x1: 0, x2: 0, y1: 0, y2: 1}, defs);
   el('stop', {offset: '0%', 'stop-color': '#2a8a5e'}, lg); el('stop', {offset: '100%', 'stop-color': '#13503a'}, lg);
-  const la = el('linearGradient', {id: 'gAct', x1: 0, x2: 0, y1: 0, y2: 1}, defs);
-  el('stop', {offset: '0%', 'stop-color': '#e0bd62'}, la); el('stop', {offset: '100%', 'stop-color': '#b38832'}, la);
   const tip = tipper(box);
-  const max = Math.max(1, ...days.map((d) => d.downloads));
+  const max = Math.max(1, ...days.map((d) => d.downloads), ...days.map((d) => d.activated || 0));
   const band = (W - m.l - m.r) / days.length, bw = Math.min(band * 0.62, 56);
   const y = (v) => H - m.b - v / max * (H - m.t - m.b);
   el('line', {x1: m.l, x2: W - m.r, y1: H - m.b, y2: H - m.b, stroke: 'var(--line)'}, svg);
   const every = Math.max(1, Math.ceil(days.length / Math.max(1, Math.floor(W / 80))));
+  const cxs = days.map((d, i) => m.l + band * i + band / 2);
+  const bars = el('g', {}, svg);
+  // Bars: app downloads.
   days.forEach((d, i) => {
-    const cx = m.l + band * i + band / 2, x0 = cx - bw / 2, sel = d.dt_key === SELECTED;
-    const act = Math.min(d.activated || 0, d.downloads), base = H - m.b;
-    const g = el('g', {}, svg);
-    el('rect', {x: cx - band / 2, y: 0, width: band, height: H, fill: 'transparent'}, g);
-    // One bar per day: full height = app downloads (green); the bottom part = activated within 7 days (gold).
-    el('rect', {x: x0, y: y(d.downloads), width: bw, height: base - y(d.downloads), rx: 6, fill: 'url(#gCol)'}, g);
-    if (act > 0) {
-      const ya = y(act), r = Math.min(6, (base - ya) / 2);
-      const p = `M${x0},${ya} H${x0 + bw} V${base - r} Q${x0 + bw},${base} ${x0 + bw - r},${base} H${x0 + r} Q${x0},${base} ${x0},${base - r} Z`;
-      el('path', {d: p, fill: 'url(#gAct)'}, g);
-      el('line', {x1: x0, x2: x0 + bw, y1: ya, y2: ya, stroke: '#fffdf8', 'stroke-width': 1.5}, g);
-    }
-    // Numbers: downloads above the bar; activated inside the gold part, or just above it when the gold part is too short.
-    el('text', {x: cx, y: y(d.downloads) - 6, 'text-anchor': 'middle', class: 'v'}, g).textContent = fmt(d.downloads);
-    const goldH = base - y(act), greenH = y(act) - y(d.downloads);
-    const ta = el('text', {x: cx, 'text-anchor': 'middle', 'font-size': 12, 'font-weight': 700}, g);
-    ta.textContent = fmt(act);
-    if (goldH >= 16) { ta.setAttribute('y', base - goldH / 2 + 4); ta.setAttribute('fill', '#3d2a07'); }
-    else if (greenH >= 16) { ta.setAttribute('y', y(act) - 5); ta.setAttribute('fill', '#ffe08a'); }
-    else { ta.setAttribute('y', base - 4); ta.setAttribute('fill', '#3d2a07'); }
-    if (i % every === 0) { const t = el('text', {x: cx, y: H - 9, 'text-anchor': 'middle', class: 'm'}, g); t.textContent = d.dt; if (sel) t.setAttribute('font-weight', 700); }
-    g.style.cursor = 'pointer';
-    g.addEventListener('click', () => { SELECTED = d.dt_key; $('dateSel').value = String(d.dt_key); render(); });
-    g.addEventListener('mousemove', (ev) => tip.show(ev, [d.dt, 'App downloads ' + fmt(d.downloads), 'Activated within 7 days ' + fmt(act) + ' (' + pct(r1(act, d.downloads)) + ')', 'Not activated yet ' + fmt(d.downloads - act), 'Download conversion ' + pc2(conv(d.downloads, d.bills))]));
-    g.addEventListener('mouseleave', () => tip.hide());
+    const cx = cxs[i], sel = d.dt_key === SELECTED, base = H - m.b;
+    el('rect', {x: cx - bw / 2, y: y(d.downloads), width: bw, height: base - y(d.downloads), rx: 6, fill: 'url(#gCol)'}, bars);
+    el('text', {x: cx, y: y(d.downloads) - 6, 'text-anchor': 'middle', class: 'v'}, bars).textContent = fmt(d.downloads);
+    if (i % every === 0) { const t = el('text', {x: cx, y: H - 9, 'text-anchor': 'middle', class: 'm'}, bars); t.textContent = d.dt; if (sel) t.setAttribute('font-weight', 700); }
+  });
+  // Line: activated within 7 days, drawn point to point over the bars.
+  const pts = days.map((d, i) => [cxs[i], y(d.activated || 0)]);
+  el('polyline', {points: pts.map((p) => p.join(',')).join(' '), fill: 'none', stroke: '#fffdf8', 'stroke-width': 6, 'stroke-linejoin': 'round', 'stroke-linecap': 'round'}, svg);
+  el('polyline', {points: pts.map((p) => p.join(',')).join(' '), fill: 'none', stroke: '#c9962e', 'stroke-width': 3, 'stroke-linejoin': 'round', 'stroke-linecap': 'round'}, svg);
+  days.forEach((d, i) => {
+    const [cx, cy] = pts[i], act = d.activated || 0;
+    el('circle', {cx, cy, r: 5, fill: '#c9962e', stroke: '#fffdf8', 'stroke-width': 2}, svg);
+    // Label in a small gold pill just above the point, kept inside the chart.
+    const label = fmt(act), w = 8 + label.length * 7, ly = Math.max(m.t - 6, cy - 20);
+    el('rect', {x: cx - w / 2, y: ly - 11, width: w, height: 16, rx: 8, fill: '#fff6dc', stroke: '#c9962e', 'stroke-width': 1}, svg);
+    el('text', {x: cx, y: ly + 1, 'text-anchor': 'middle', 'font-size': 11, 'font-weight': 700, fill: '#7a5414'}, svg).textContent = label;
+  });
+  // Hover and click areas, one per day, on top of everything.
+  days.forEach((d, i) => {
+    const act = d.activated || 0;
+    const hit = el('rect', {x: cxs[i] - band / 2, y: 0, width: band, height: H, fill: 'transparent'}, svg);
+    hit.style.cursor = 'pointer';
+    hit.addEventListener('click', () => { SELECTED = d.dt_key; $('dateSel').value = String(d.dt_key); render(); });
+    hit.addEventListener('mousemove', (ev) => tip.show(ev, [d.dt, 'App downloads ' + fmt(d.downloads), 'Activated within 7 days ' + fmt(act) + ' (' + pct(r1(act, d.downloads)) + ')', 'Not activated yet ' + fmt(d.downloads - act), 'Download conversion ' + pc2(conv(d.downloads, d.bills))]));
+    hit.addEventListener('mouseleave', () => tip.hide());
   });
 }
 
